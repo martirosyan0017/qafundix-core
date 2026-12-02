@@ -1,0 +1,32 @@
+version: 2
+updates:
+  # The package itself and the four starter projects it generates.
+  - package-ecosystem: npm
+    directories:
+      ['/', '/templates/web', '/templates/api', '/templates/mobile', '/templates/database']
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    ignore:
+      # typescript-eslint supports TypeScript < 6.1 only. A TypeScript major update breaks
+      # `npm ci` here and in every generated project, so it is done by hand together with
+      # typescript-eslint once that supports it.
+      - dependency-name: typescript
+        update-types: ['version-update:semver-major']
+    groups:
+      dev-dependencies:
+        dependency-type: development
+        update-types: [minor, patch]
+      runtime-dependencies:
+        dependency-type: production
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    groups:
+      github-actions:
+        patterns: ['*']

@@ -1,0 +1,112 @@
+name: Web tests
+
+# Pull requests and pushes: code checks + @smoke tests.
+# Nightly (and on demand): the full @regression suite, split across shards.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '0 2 * * *'
+  workflow_dispatch:
+    inputs:
+      suite:
+        description: Which tests to run
+        type: choice
+        options: [smoke, regression]
+        default: regression
+
+permissions:
+  contents: read
+
+concurrency:
+  group: web-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CI: true
+  # Set BASE_URL under Settings > Secrets and variables > Actions > Variables.
+  BASE_URL: ${{ vars.BASE_URL || 'https://playwright.dev' }}
+
+jobs:
+  smoke:
+    if: github.event_name == 'pull_request' || github.event_name == 'push' || inputs.suite == 'smoke'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm run test:smoke
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: smoke-report
+          path: |
+            playwright-report/
+            reports/
+          retention-days: 14
+
+  regression:
+    if: github.event_name == 'schedule' || inputs.suite == 'regression'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      # Each shard writes a blob report; the next job merges them into one HTML report.
+      - run: npx playwright test --grep @regression --shard=${{ matrix.shard }}/2 --reporter=blob
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: blob-report-${{ matrix.shard }}
+          path: blob-report/
+          retention-days: 3
+
+  regression-report:
+    needs: regression
+    if: ${{ !cancelled() && needs.regression.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: blob-report-*
+          path: all-blob-reports
+          merge-multiple: true
+      - run: npx playwright merge-reports --reporter html,qafundix/report/playwright ./all-blob-reports
+      - uses: actions/upload-artifact@v7
+        with:
+          name: regression-report
+          path: |
+            playwright-report/
+            reports/qafundix/
+          retention-days: 14

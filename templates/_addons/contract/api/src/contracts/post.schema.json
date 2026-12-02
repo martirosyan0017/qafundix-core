@@ -1,0 +1,15 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "post",
+  "title": "Post",
+  "description": "Copy schemas from your API's OpenAPI document (components.schemas) instead of writing them by hand.",
+  "type": "object",
+  "required": ["id", "userId", "title", "body"],
+  "additionalProperties": false,
+  "properties": {
+    "id": { "type": "integer", "minimum": 1 },
+    "userId": { "type": "integer", "minimum": 1 },
+    "title": { "type": "string", "minLength": 1 },
+    "body": { "type": "string" }
+  }
+}

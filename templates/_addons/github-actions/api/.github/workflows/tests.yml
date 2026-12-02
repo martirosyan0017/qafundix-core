@@ -1,0 +1,55 @@
+name: API tests
+
+# Pull requests and pushes: code checks + @smoke tests. Nightly (and on demand): @regression.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '0 2 * * *'
+  workflow_dispatch:
+    inputs:
+      suite:
+        description: Which tests to run
+        type: choice
+        options: [smoke, regression]
+        default: regression
+
+permissions:
+  contents: read
+
+concurrency:
+  group: api-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      CI: true
+      # Settings > Secrets and variables > Actions: API_BASE_URL as a variable, API_TOKEN as a secret.
+      API_BASE_URL: ${{ vars.API_BASE_URL || 'https://jsonplaceholder.typicode.com' }}
+      API_TOKEN: ${{ secrets.API_TOKEN }}
+      SUITE: ${{ (github.event_name == 'schedule' || inputs.suite == 'regression') && 'regression' || 'smoke' }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm run test:${{ env.SUITE }}
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: api-report-${{ env.SUITE }}
+          path: |
+            playwright-report/
+            reports/
+          retention-days: 14

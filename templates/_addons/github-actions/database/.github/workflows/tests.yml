@@ -1,0 +1,65 @@
+name: Database tests
+
+# Pull requests and pushes: code checks + @smoke tests. Nightly (and on demand): @regression.
+# Each run gets its own throwaway PostgreSQL; the tests never touch a shared database.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '0 2 * * *'
+  workflow_dispatch:
+    inputs:
+      suite:
+        description: Which tests to run
+        type: choice
+        options: [smoke, regression]
+        default: regression
+
+permissions:
+  contents: read
+
+concurrency:
+  group: database-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: qafundix
+          POSTGRES_PASSWORD: qafundix
+          POSTGRES_DB: qafundix_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U qafundix -d qafundix_test"
+          --health-interval 2s --health-timeout 5s --health-retries 15
+    env:
+      CI: true
+      # Credentials of the throwaway service container above, not of a real database.
+      DATABASE_URL: postgres://qafundix:qafundix@localhost:5432/qafundix_test
+      SUITE: ${{ (github.event_name == 'schedule' || inputs.suite == 'regression') && 'regression' || 'smoke' }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm run test:${{ env.SUITE }}
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: junit-report-${{ env.SUITE }}
+          path: reports/
+          retention-days: 14

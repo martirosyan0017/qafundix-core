@@ -1,0 +1,71 @@
+# Manual release to the public npm registry (npmjs.com).
+#
+# Nothing runs automatically: a maintainer starts it from the Actions tab ("Run workflow").
+# By default it only validates and shows what would be published (dry run).
+# A real publish needs all of these:
+#   1. the "publish" box ticked,
+#   2. the run started from the main branch,
+#   3. an NPM_TOKEN secret in the "npm" environment (an npm automation or granular token),
+#   4. approval in the "npm" environment, if reviewers are configured there
+#      (Settings -> Environments -> npm -> Required reviewers).
+# The package is published with npm provenance, which links it to this workflow run.
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to release; must equal package.json (for example 1.0.0)'
+        required: true
+        type: string
+      publish:
+        description: 'Publish to npm (leave unticked for a dry run)'
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: npm
+    permissions:
+      contents: read
+      id-token: write # npm provenance
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+          registry-url: https://registry.npmjs.org
+
+      - name: Check the requested version matches package.json
+        env:
+          REQUESTED: ${{ inputs.version }}
+        run: |
+          ACTUAL=$(node -p "require('./package.json').version")
+          if [ "$ACTUAL" != "$REQUESTED" ]; then
+            echo "::error::package.json is $ACTUAL but $REQUESTED was requested"
+            exit 1
+          fi
+
+      - run: npm ci
+      - run: npm run validate
+      - run: npm run test:package
+      - run: npm publish --dry-run
+
+      - name: Publish
+        if: inputs.publish && github.ref == 'refs/heads/main'
+        run: npm publish --provenance --access public
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+
+      - name: Dry run summary
+        if: ${{ !(inputs.publish && github.ref == 'refs/heads/main') }}
+        run: echo "Dry run only. Nothing was published."

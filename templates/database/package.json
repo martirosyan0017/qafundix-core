@@ -1,0 +1,40 @@
+{
+  "name": "{{projectName}}",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "pretest": "node -e \"require('node:fs').mkdirSync('reports', { recursive: true })\"",
+    "test": "tsx --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination=reports/junit.xml --test-reporter=qafundix/report/node-test --test-reporter-destination=stdout \"tests/**/*.test.ts\"",
+    "pretest:smoke": "node -e \"require('node:fs').mkdirSync('reports', { recursive: true })\"",
+    "test:smoke": "tsx --test --test-name-pattern=@smoke --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination=reports/junit.xml --test-reporter=qafundix/report/node-test --test-reporter-destination=stdout \"tests/**/*.test.ts\"",
+    "pretest:regression": "node -e \"require('node:fs').mkdirSync('reports', { recursive: true })\"",
+    "test:regression": "tsx --test --test-name-pattern=@regression --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination=reports/junit.xml --test-reporter=qafundix/report/node-test --test-reporter-destination=stdout \"tests/**/*.test.ts\"",
+    "test:debug": "tsx --test --test-concurrency=1 --test-reporter=spec \"tests/**/*.test.ts\"",
+    "dashboard": "qafundix report --open",
+    "db:up": "docker compose up -d --wait",
+    "db:down": "docker compose down",
+    "typecheck": "tsc",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "doctor": "qafundix doctor"
+  },
+  "dependencies": {
+    "pg": "^8.23.1",
+    "qafundix": "^1.0.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^26.6.11",
+    "@types/pg": "^8.23.1",
+    "eslint": "^10.16.0",
+    "prettier": "^3.10.1",
+    "tsx": "^4.23.15",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.74.0"
+  }
+}

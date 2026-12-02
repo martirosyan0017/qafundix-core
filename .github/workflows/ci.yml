@@ -1,0 +1,106 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    name: Node ${{ matrix.node }} on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        node: [22, 24]
+    # Actions are pinned to full commit SHAs; Dependabot keeps them and the version comments current.
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: npm ci
+      # Fails on known vulnerabilities (moderate or worse) in any dependency, including dev tools.
+      - run: npm audit --audit-level=moderate
+      - run: npm run typecheck
+      - run: npm run test:coverage
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm run build
+      - run: npm run typecheck:examples
+      # Runs the examples with Node's built-in type stripping, as documented in the README.
+      - run: npm run examples
+      # Installs the packed package into a fresh project and checks import, require() and types.
+      - run: npm run test:package
+      - name: Upload coverage report
+        if: matrix.os == 'ubuntu-latest' && matrix.node == 22
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage
+          path: coverage/
+          retention-days: 14
+
+  # Creates all four starter projects with the CLI from the packed package, installs them,
+  # checks types, lint, formatting and dependency isolation, and runs the web, api and database
+  # starter tests. Mobile is checked up to its config and Appium driver: no emulator here.
+  # The job name is a required check in the branch ruleset: keep it unchanged.
+  templates:
+    name: Starter templates
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: qafundix
+          POSTGRES_PASSWORD: qafundix
+          POSTGRES_DB: qafundix_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U qafundix -d qafundix_test"
+          --health-interval 2s --health-timeout 5s --health-retries 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm run test:templates -- --run
+        env:
+          DATABASE_URL: postgres://qafundix:qafundix@localhost:5432/qafundix_test
+
+  # The same checks on Windows (paths with spaces, npm.cmd), without the database service.
+  # Not a required check, so it can be added without changing the branch ruleset.
+  templates-windows:
+    name: Starter templates (Windows)
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm run test:templates -- --run web api mobile database

@@ -1,0 +1,10 @@
+{
+  "android-emulator": {
+    "PLATFORM": "Android",
+    "DEVICE_NAME": "Android Emulator"
+  },
+  "iphone-simulator": {
+    "PLATFORM": "iOS",
+    "DEVICE_NAME": "iPhone 16"
+  }
+}

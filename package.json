@@ -1,0 +1,154 @@
+{
+  "name": "qafundix",
+  "version": "1.0.0",
+  "description": "One QA automation ecosystem: a shared TypeScript Core, four independent modules (Web, Mobile, API, Database) and one CLI that creates ready-to-run test projects.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/martirosyan0017/qafundix-core.git"
+  },
+  "homepage": "https://github.com/martirosyan0017/qafundix-core#readme",
+  "bugs": {
+    "url": "https://github.com/martirosyan0017/qafundix-core/issues"
+  },
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "bin": {
+    "qafundix": "dist/cli.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./web": {
+      "types": "./dist/web.d.ts",
+      "import": "./dist/web.js",
+      "default": "./dist/web.js"
+    },
+    "./api": {
+      "types": "./dist/api.d.ts",
+      "import": "./dist/api.js",
+      "default": "./dist/api.js"
+    },
+    "./mobile": {
+      "types": "./dist/mobile.d.ts",
+      "import": "./dist/mobile.js",
+      "default": "./dist/mobile.js"
+    },
+    "./database": {
+      "types": "./dist/database.d.ts",
+      "import": "./dist/database.js",
+      "default": "./dist/database.js"
+    },
+    "./report": {
+      "types": "./dist/report.d.ts",
+      "import": "./dist/report.js",
+      "default": "./dist/report.js"
+    },
+    "./report/playwright": {
+      "types": "./dist/report-playwright.d.ts",
+      "import": "./dist/report-playwright.js",
+      "default": "./dist/report-playwright.js"
+    },
+    "./report/node-test": {
+      "types": "./dist/report-node-test.d.ts",
+      "import": "./dist/report-node-test.js",
+      "default": "./dist/report-node-test.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "sideEffects": [
+    "./dist/cli.js"
+  ],
+  "files": [
+    "dist",
+    "templates",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=22.12"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
+  "scripts": {
+    "build": "tsup",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage",
+    "lint": "eslint src tests scripts examples eslint.config.js tsup.config.ts vitest.config.ts",
+    "format": "prettier --write src tests scripts examples templates docs .github \"*.{md,json,ts,js}\"",
+    "format:check": "prettier --check src tests scripts examples templates docs .github \"*.{md,json,ts,js}\"",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "typecheck:examples": "tsc --noEmit -p tsconfig.examples.json",
+    "examples": "node examples/basic-usage.ts && node examples/resilient-checks.ts",
+    "test:package": "node scripts/package-smoke.mjs",
+    "test:templates": "node scripts/check-templates.mjs",
+    "validate": "npm run typecheck && npm run test:coverage && npm run lint && npm run format:check && npm run build && npm run typecheck:examples",
+    "prepublishOnly": "npm run validate",
+    "brand:assets": "node scripts/brand-assets.mjs"
+  },
+  "keywords": [
+    "qafundix",
+    "qa",
+    "automation",
+    "test-automation",
+    "typescript",
+    "testing",
+    "cli",
+    "playwright",
+    "appium",
+    "webdriverio",
+    "api-testing",
+    "postgresql"
+  ],
+  "author": "Karen Martirosyan",
+  "license": "MIT",
+  "peerDependencies": {
+    "@playwright/test": ">=1.50.0",
+    "pg": ">=8.11.0",
+    "webdriverio": ">=9.0.0"
+  },
+  "peerDependenciesMeta": {
+    "@playwright/test": {
+      "optional": true
+    },
+    "pg": {
+      "optional": true
+    },
+    "webdriverio": {
+      "optional": true
+    }
+  },
+  "dependencies": {
+    "@clack/prompts": "^1.9.0",
+    "dotenv": "^18.0.10",
+    "pino": "^10.4.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.65.1",
+    "@types/node": "^26.6.11",
+    "@types/pg": "^8.23.1",
+    "@vitest/coverage-v8": "^5.1.2",
+    "eslint": "^10.16.0",
+    "pg": "^8.23.1",
+    "prettier": "^3.10.1",
+    "tsup": "^9.0.0",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.74.0",
+    "vitest": "^5.1.1",
+    "webdriverio": "^10.2.0"
+  },
+  "overrides": {
+    "readdir-glob": {
+      "minimatch": "^11.0.8"
+    }
+  }
+}
